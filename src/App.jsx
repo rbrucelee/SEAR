@@ -32,12 +32,14 @@ export default function App() {
   async function signIn(e) {
     e.preventDefault();
     if (!supabase) { setMessage('Add your Supabase project keys to enable accounts and shared cookbooks.'); return; }
+
   const {error} = await supabase.auth.signInWithOtp({
   email: authEmail,
   options: {
-    emailRedirectTo: `${window.location.origin}/SEAR/`
+    emailRedirectTo: 'https://rbrucelee.github.io/SEAR/'
   }
 });
+    
     setMessage(error ? error.message : 'Check your email for your sign-in link.');
   }
 
