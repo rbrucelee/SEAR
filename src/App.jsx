@@ -17,6 +17,7 @@ export default function App() {
   const [checked,setChecked] = useState([]);
   const [user,setUser] = useState(null);
   const [authEmail,setAuthEmail] = useState('');
+  const [authPassword,setAuthPassword] = useState('');
   const [showAccount,setShowAccount] = useState(false);
   const [cookbook,setCookbook] = useState('My cookbook');
 
@@ -30,9 +31,21 @@ export default function App() {
   const filtered = useMemo(() => recipes.filter(r => r.title.toLowerCase().includes(query.toLowerCase()) && (collection === 'All recipes' || r.category === collection)),[recipes,query,collection]);
 
   async function signIn(e) {
-    e.preventDefault();
-    if (!supabase) { setMessage('Add your Supabase project keys to enable accounts and shared cookbooks.'); return; }
+  e.preventDefault();
 
+  if (!supabase) {
+    setMessage('Supabase is not connected.');
+    return;
+  }
+
+  const { error } = await supabase.auth.signInWithPassword({
+    email: authEmail,
+    password: authPassword
+  });
+
+  setMessage(error ? error.message : 'Successfully signed in!');
+}
+  
   const {error} = await supabase.auth.signInWithOtp({
   email: authEmail,
   options: {
