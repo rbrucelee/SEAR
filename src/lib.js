@@ -16,23 +16,91 @@ export function parseQuantity(raw = '') {
 
 export function scaleIngredient(item, servings, baseServings, system) {
   const qty = parseQuantity(item.quantity);
-  if (qty === null) return `${item.quantity || ''} ${item.unit || ''} ${item.name}`.trim();
+
+  if (qty === null) {
+    return `${item.quantity || ''} ${item.unit || ''} ${item.name}`.trim();
+  }
+
   const scaled = qty * servings / Math.max(1, baseServings || 1);
   const unit = (item.unit || '').toLowerCase();
+
   const mass = ['g','gram','grams','kg','kilogram','kilograms','oz','ounce','ounces','lb','lbs','pound','pounds'];
   const volume = ['ml','millilitre','millilitres','l','litre','litres','tsp','teaspoon','teaspoons','tbsp','tablespoon','tablespoons','cup','cups'];
-  let value = scaled, outUnit = item.unit || '';
+
+  let value = scaled;
+  let outUnit = item.unit || '';
+
   if (system === 'imperial' && mass.includes(unit)) {
-    if (unit === 'kg' || unit === 'kilogram' || unit === 'kilograms') { value *= 2.20462; outUnit = 'lb'; }
-    else if (unit === 'g' || unit === 'gram' || unit === 'grams') {
-      if (scaled >= 453.592) { value = scaled / 453.592; outUnit = 'lb'; }
-      else { value = scaled / 28.3495; outUnit = 'oz'; }
-    } else if (unit === 'oz' || unit === 'ounce' || unit === 'ounces') outUnit = 'oz';
-    else if (unit === 'lb' || unit === 'lbs' || unit.startsWith('pound')) outUnit = 'lb';
+    if (['kg','kilogram','kilograms'].includes(unit)) {
+      value = scaled * 2.20462;
+      outUnit = 'lb';
+    } else if (['g','gram','grams'].includes(unit)) {
+      if (scaled >= 453.592) {
+        value = scaled / 453.592;
+        outUnit = 'lb';
+      } else {
+        value = scaled / 28.3495;
+        outUnit = 'oz';
+      }
+    } else if (['oz','ounce','ounces'].includes(unit)) {
+      outUnit = 'oz';
+    } else {
+      outUnit = 'lb';
+    }
   } else if (system === 'metric' && mass.includes(unit)) {
-    if (unit === 'lb' || unit === 'lbs' || unit.startsWith('pound')) { value *= 453.592; outUnit = value >= 1000 ? 'kg' : 'g'; if (outUnit === 'kg') value /= 1000; }
-    else if (unit === 'oz' || unit.startsWith('ounce')) { value *= 28.3495; outUnit = 'g'; }
+    if (['lb','lbs','pound','pounds'].includes(unit)) {
+      value = scaled * 453.592;
+      outUnit = value >= 1000 ? 'kg' : 'g';
+      if (outUnit === 'kg') value /= 1000;
+    } else if (['oz','ounce','ounces'].includes(unit)) {
+      value = scaled * 28.3495;
+      outUnit = 'g';
+    }
   }
+
+  if (system === 'imperial' && volume.includes(unit)) {
+    if (['ml','millilitre','millilitres'].includes(unit)) {
+      if (scaled >= 240) {
+        value = scaled / 236.588;
+        outUnit = 'cups';
+      } else {
+        value = scaled / 4.92892;
+        outUnit = 'tsp';
+      }
+    } else if (['l','litre','litres'].includes(unit)) {
+      value = scaled * 4.22675;
+      outUnit = 'cups';
+    } else if (unit.startsWith('tablespoon') || unit === 'tbsp') {
+      outUnit = 'tbsp';
+    } else if (unit.startsWith('teaspoon') || unit === 'tsp') {
+      outUnit = 'tsp';
+    }
+  } else if (system === 'metric' && volume.includes(unit)) {
+    if (unit === 'cup' || unit === 'cups') {
+      value = scaled * 236.588;
+      outUnit = 'ml';
+    } else if (unit === 'tbsp' || unit.startsWith('tablespoon')) {
+      value = scaled * 14.7868;
+      outUnit = 'ml';
+    } else if (unit === 'tsp' || unit.startsWith('teaspoon')) {
+      value = scaled * 4.92892;
+      outUnit = 'ml';
+    }
+  }
+
+  // Practical kitchen rounding
+  if (outUnit === 'g') {
+    value = value >= 10 ? Math.round(value / 10) * 10 : Math.round(value);
+  } else if (outUnit === 'ml') {
+    value = value >= 10 ? Math.round(value / 5) * 5 : Math.round(value);
+  } else if (outUnit === 'kg' || outUnit === 'l') {
+    value = Math.round(value * 10) / 10;
+  } else {
+    value = Math.round(value * 10) / 10;
+  }
+
+  return `${value} ${outUnit} ${item.name}`.replace(/\s+/g, ' ').trim();
+}
   if (system === 'imperial' && volume.includes(unit)) {
     if (unit === 'ml' || unit.startsWith('millilitre')) {
       if (scaled >= 240) { value = scaled / 236.588; outUnit = 'cup'; }
