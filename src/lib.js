@@ -112,7 +112,7 @@ export function scaleIngredient(item, servings, baseServings, system) {
   const unit = originalUnit.toLowerCase();
 
   if (quantity === null) {
-    return `${item.quantity || ''} ${originalUnit} ${name}`.replace(/\s+/g, ' ').trim();
+   return (String(item.quantity || '') + ' ' + originalUnit + ' ' + name).replace(/\s+/g, ' ').trim();
   }
 
   const scaled = quantity * servings / Math.max(1, Number(baseServings) || 1);
