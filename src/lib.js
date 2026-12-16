@@ -1,9 +1,12 @@
+```javascript
 import { createClient } from '@supabase/supabase-js';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
-export const supabase = url && key ? createClient(url, key) : null;
+export const supabase = url && key
+  ? createClient(url, key)
+  : null;
 
 export function parseQuantity(raw = '') {
   const s = String(raw).trim().replace(',', '.');
@@ -22,6 +25,80 @@ export function parseQuantity(raw = '') {
   return n ? Number(n[0]) : null;
 }
 
+// Approximate grams per US cup for common dry ingredients.
+// These are practical kitchen conversions, not laboratory measurements.
+const dryIngredientWeights = [
+  { words: ['plain flour', 'all-purpose flour', 'all purpose flour'], grams: 125 },
+  { words: ['self-raising flour', 'self raising flour'], grams: 125 },
+  { words: ['bread flour'], grams: 130 },
+  { words: ['wholemeal flour', 'whole wheat flour'], grams: 130 },
+  { words: ['caster sugar', 'superfine sugar'], grams: 200 },
+  { words: ['granulated sugar', 'white sugar'], grams: 200 },
+  { words: ['brown sugar'], grams: 220 },
+  { words: ['icing sugar', 'powdered sugar'], grams: 120 },
+  { words: ['butter', 'margarine'], grams: 227 },
+  { words: ['rolled oats', 'porridge oats', 'oats'], grams: 90 },
+  { words: ['basmati rice', 'long grain rice', 'white rice', 'rice'], grams: 185 },
+  { words: ['cocoa powder'], grams: 85 },
+  { words: ['cornflour', 'cornstarch'], grams: 128 },
+  { words: ['ground almonds', 'almond flour'], grams: 96 },
+  { words: ['breadcrumbs'], grams: 110 },
+  { words: ['grated parmesan', 'parmesan'], grams: 100 },
+  { words: ['grated cheddar', 'cheddar'], grams: 100 },
+  { words: ['grated cheese', 'shredded cheese'], grams: 100 },
+  { words: ['peanut butter'], grams: 258 },
+  { words: ['chopped nuts', 'walnuts', 'almonds'], grams: 120 },
+  { words: ['semolina'], grams: 167 }
+];
+
+// Ingredients that should retain spoon measurements.
+const spoonMeasuredIngredients = [
+  'salt', 'pepper', 'paprika', 'cumin', 'cinnamon',
+  'turmeric', 'chilli powder', 'chili powder',
+  'mixed herbs', 'oregano', 'thyme', 'rosemary',
+  'basil', 'parsley', 'dried herbs', 'garlic powder',
+  'onion powder', 'vanilla extract', 'vanilla essence',
+  'baking powder', 'bicarbonate of soda', 'baking soda',
+  'yeast', 'mustard powder', 'nutmeg'
+];
+
+function getDryIngredientWeight(name) {
+  const n = String(name || '').toLowerCase();
+
+  if (spoonMeasuredIngredients.some(word => n.includes(word))) {
+    return null;
+  }
+
+  // More specific matches should be checked before generic ones.
+  const match = dryIngredientWeights.find(item =>
+    item.words.some(word => n.includes(word))
+  );
+
+  return match?.grams ?? null;
+}
+
+function roundQuantity(value, unit) {
+  const u = String(unit || '').toLowerCase();
+
+  if (['g', 'gram', 'grams', 'kg', 'kilogram'].includes(u)) {
+    if (value >= 10) return Math.round(value / 10) * 10;
+    return Math.round(value);
+  }
+
+  if (['ml', 'millilitre', 'millilitres', 'l', 'litre'].includes(u)) {
+    if (value >= 10) return Math.round(value / 5) * 5;
+    return Math.round(value);
+  }
+
+  return Math.round(value * 10) / 10;
+}
+
+function formatQuantity(value) {
+  return Number.isInteger(value)
+    ? String(value)
+    : String(Number(value.toFixed(1)));
+}
+
 export function scaleIngredient(item, servings, baseServings, system) {
   const qty = parseQuantity(item.quantity);
 
@@ -30,156 +107,13 @@ export function scaleIngredient(item, servings, baseServings, system) {
   }
 
   const scaled = qty * servings / Math.max(1, baseServings || 1);
-  const unit = (item.unit || '').toLowerCase();
+
+  const name = String(item.name || '');
+  const unit = String(item.unit || '').toLowerCase().trim();
 
   const mass = [
-    'g', 'gram', 'grams',
-    'kg', 'kilogram', 'kilograms',
-    'oz', 'ounce', 'ounces',
-    'lb', 'lbs', 'pound', 'pounds'
+    'g', 'gram', 'grams', 'kg', 'kilogram', 'kilograms',
+    'oz', 'ounce', 'ounces', 'lb', 'lbs', 'pound', 'pounds'
   ];
 
-  const volume = [
-    'ml', 'millilitre', 'millilitres',
-    'l', 'litre', 'litres',
-    'tsp', 'teaspoon', 'teaspoons',
-    'tbsp', 'tablespoon', 'tablespoons',
-    'cup', 'cups'
-  ];
-
-  let value = scaled;
-  let outUnit = item.unit || '';
-
-  // Mass conversions
-  if (system === 'imperial' && mass.includes(unit)) {
-    if (['kg', 'kilogram', 'kilograms'].includes(unit)) {
-      value = scaled * 2.20462;
-      outUnit = 'lb';
-    } else if (['g', 'gram', 'grams'].includes(unit)) {
-      if (scaled >= 453.592) {
-        value = scaled / 453.592;
-        outUnit = 'lb';
-      } else {
-        value = scaled / 28.3495;
-        outUnit = 'oz';
-      }
-    } else if (['oz', 'ounce', 'ounces'].includes(unit)) {
-      outUnit = 'oz';
-    } else {
-      outUnit = 'lb';
-    }
-  } else if (system === 'metric' && mass.includes(unit)) {
-    if (['lb', 'lbs', 'pound', 'pounds'].includes(unit)) {
-      value = scaled * 453.592;
-      outUnit = value >= 1000 ? 'kg' : 'g';
-
-      if (outUnit === 'kg') {
-        value /= 1000;
-      }
-    } else if (['oz', 'ounce', 'ounces'].includes(unit)) {
-      value = scaled * 28.3495;
-      outUnit = 'g';
-    }
-  }
-
-  // Volume conversions
-  if (system === 'imperial' && volume.includes(unit)) {
-    if (['ml', 'millilitre', 'millilitres'].includes(unit)) {
-      if (scaled >= 240) {
-        value = scaled / 236.588;
-        outUnit = 'cups';
-      } else {
-        value = scaled / 4.92892;
-        outUnit = 'tsp';
-      }
-    } else if (['l', 'litre', 'litres'].includes(unit)) {
-      value = scaled * 4.22675;
-      outUnit = 'cups';
-    } else if (unit.startsWith('tablespoon') || unit === 'tbsp') {
-      outUnit = 'tbsp';
-    } else if (unit.startsWith('teaspoon') || unit === 'tsp') {
-      outUnit = 'tsp';
-    }
-  } else if (system === 'metric' && volume.includes(unit)) {
-    if (unit === 'cup' || unit === 'cups') {
-      value = scaled * 236.588;
-      outUnit = 'ml';
-    } else if (unit === 'tbsp' || unit.startsWith('tablespoon')) {
-      value = scaled * 14.7868;
-      outUnit = 'ml';
-    } else if (unit === 'tsp' || unit.startsWith('teaspoon')) {
-      value = scaled * 4.92892;
-      outUnit = 'ml';
-    }
-  }
-
-  // Practical kitchen rounding
-  if (outUnit.toLowerCase() === 'g') {
-    value = value >= 10
-      ? Math.round(value / 10) * 10
-      : Math.round(value);
-  } else if (outUnit.toLowerCase() === 'ml') {
-    value = value >= 10
-      ? Math.round(value / 5) * 5
-      : Math.round(value);
-  } else {
-    value = Math.round(value * 10) / 10;
-  }
-
-  // Remove unnecessary decimal places
-  if (Number.isInteger(value)) {
-    value = value.toString();
-  }
-
-  return `${value} ${outUnit} ${item.name}`
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-export const demoRecipes = [
-  {
-    id: 'demo-1',
-    title: 'Creamy garlic chicken pasta',
-    description: 'A comforting midweek favourite with a silky garlic cream sauce.',
-    image_url: 'https://images.unsplash.com/photo-1473093295043-cdd812d0e601?w=1000',
-    total_time: 35,
-    servings: 4,
-    ingredients: [
-      { quantity: '400', unit: 'g', name: 'chicken breast' },
-      { quantity: '300', unit: 'g', name: 'pasta' },
-      { quantity: '200', unit: 'ml', name: 'double cream' },
-      { quantity: '3', unit: '', name: 'garlic cloves' },
-      { quantity: '40', unit: 'g', name: 'Parmesan' }
-    ],
-    instructions: [
-      'Bring a large pan of salted water to the boil and cook the pasta until al dente.',
-      'Slice the chicken and brown in a large pan until cooked through.',
-      'Add the garlic and cook for 30 seconds, then pour in the cream.',
-      'Stir through the Parmesan and drained pasta. Season and serve.'
-    ],
-    source_url: '',
-    category: 'Dinner'
-  },
-  {
-    id: 'demo-2',
-    title: 'Crispy roast potatoes',
-    description: 'Golden, crunchy edges with fluffy centres.',
-    image_url: 'https://images.unsplash.com/photo-1518977676601-b53f82aba655?w=1000',
-    total_time: 60,
-    servings: 4,
-    ingredients: [
-      { quantity: '1', unit: 'kg', name: 'floury potatoes' },
-      { quantity: '3', unit: 'tbsp', name: 'oil or goose fat' },
-      { quantity: '1', unit: 'tsp', name: 'sea salt' }
-    ],
-    instructions: [
-      'Heat the oven to 200°C fan.',
-      'Peel and chunk the potatoes, then parboil for 8–10 minutes.',
-      'Drain, rough up the edges and let them steam dry.',
-      'Heat the fat in a roasting tray, add potatoes and turn to coat.',
-      'Roast for 45–55 minutes, turning once, until deeply golden.'
-    ],
-    source_url: '',
-    category: 'Sides'
-  }
-];
+  const volume
