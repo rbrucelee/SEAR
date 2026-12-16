@@ -1,12 +1,9 @@
-```javascript
 import { createClient } from '@supabase/supabase-js';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
-export const supabase = url && key
-  ? createClient(url, key)
-  : null;
+export const supabase = url && key ? createClient(url, key) : null;
 
 export function parseQuantity(raw = '') {
   const s = String(raw).trim().replace(',', '.');
@@ -25,32 +22,26 @@ export function parseQuantity(raw = '') {
   return match ? Number(match[0]) : null;
 }
 
-// Approximate grams per cup for common ingredients.
 const dryWeights = [
-  { words: ['plain flour', 'all-purpose flour', 'all purpose flour'], grams: 125 },
-  { words: ['self-raising flour', 'self raising flour'], grams: 125 },
-  { words: ['bread flour'], grams: 130 },
-  { words: ['wholemeal flour', 'whole wheat flour'], grams: 130 },
-  { words: ['caster sugar', 'superfine sugar'], grams: 200 },
-  { words: ['granulated sugar', 'white sugar'], grams: 200 },
-  { words: ['brown sugar'], grams: 220 },
+  { words: ['plain flour', 'all-purpose flour', 'all purpose flour', 'self-raising flour', 'self raising flour', 'bread flour'], grams: 125 },
+  { words: ['caster sugar', 'granulated sugar', 'white sugar', 'brown sugar', 'light brown sugar', 'dark brown sugar', 'sugar'], grams: 200 },
   { words: ['icing sugar', 'powdered sugar'], grams: 120 },
-  { words: ['butter', 'margarine'], grams: 227 },
-  { words: ['rolled oats', 'porridge oats', 'oats'], grams: 90 },
-  { words: ['basmati rice', 'long grain rice', 'white rice', 'rice'], grams: 185 },
+  { words: ['oats', 'rolled oats', 'porridge oats'], grams: 90 },
+  { words: ['rice'], grams: 185 },
+  { words: ['breadcrumbs', 'bread crumbs'], grams: 110 },
   { words: ['cocoa powder'], grams: 85 },
-  { words: ['cornflour', 'cornstarch'], grams: 128 },
-  { words: ['ground almonds', 'almond flour'], grams: 96 },
-  { words: ['breadcrumbs'], grams: 110 },
-  { words: ['parmesan'], grams: 100 },
-  { words: ['cheddar', 'grated cheese', 'shredded cheese'], grams: 100 },
-  { words: ['peanut butter'], grams: 258 },
-  { words: ['chopped nuts', 'walnuts', 'almonds'], grams: 120 },
-  { words: ['semolina'], grams: 167 },
+  { words: ['ground almonds', 'almond flour'], grams: 95 },
+  { words: ['grated parmesan', 'parmesan'], grams: 100 },
+  { words: ['grated cheddar', 'cheddar', 'grated cheese'], grams: 110 },
+  { words: ['butter'], grams: 227 },
+  { words: ['chocolate chips', 'chocolate'], grams: 170 },
+  { words: ['chopped nuts', 'walnuts', 'almonds', 'pecans'], grams: 120 },
   { words: ['chickpeas'], grams: 164 },
-  { words: ['lentils'], grams: 192 },
-  { words: ['dried pasta'], grams: 100 },
-  { words: ['breadcrumbs'], grams: 110 }
+  { words: ['lentils'], grams: 190 },
+  { words: ['dried pasta', 'pasta'], grams: 100 },
+  { words: ['couscous'], grams: 170 },
+  { words: ['quinoa'], grams: 170 },
+  { words: ['cornflour', 'cornstarch'], grams: 120 }
 ];
 
 const spoonIngredients = [
@@ -61,6 +52,13 @@ const spoonIngredients = [
   'onion powder', 'vanilla extract', 'vanilla essence',
   'baking powder', 'bicarbonate of soda', 'baking soda',
   'yeast', 'mustard powder', 'nutmeg'
+];
+
+const liquidIngredients = [
+  'water', 'milk', 'cream', 'oil', 'stock', 'broth',
+  'juice', 'vinegar', 'wine', 'honey', 'syrup',
+  'lemon juice', 'lime juice', 'soy sauce', 'fish sauce',
+  'tomato passata', 'passata', 'double cream', 'single cream'
 ];
 
 function getDryWeight(name) {
@@ -75,6 +73,11 @@ function getDryWeight(name) {
   );
 
   return match ? match.grams : null;
+}
+
+function isLiquidIngredient(name) {
+  const n = String(name || '').toLowerCase();
+  return liquidIngredients.some(word => n.includes(word));
 }
 
 function roundValue(value, unit) {
@@ -112,84 +115,84 @@ export function scaleIngredient(item, servings, baseServings, system) {
   const unit = originalUnit.toLowerCase();
 
   if (quantity === null) {
-   return (String(item.quantity || '') + ' ' + originalUnit + ' ' + name).replace(/\s+/g, ' ').trim();
+    return (String(item.quantity || '') + ' ' + originalUnit + ' ' + name)
+      .replace(/\s+/g, ' ')
+      .trim();
   }
 
-  const scaled = quantity * servings / Math.max(1, Number(baseServings) || 1);
+  const scaled = quantity * Number(servings || 1) /
+    Math.max(1, Number(baseServings) || 1);
 
   const isCup = ['cup', 'cups'].includes(unit);
   const isTbsp = ['tbsp', 'tablespoon', 'tablespoons'].includes(unit);
   const isTsp = ['tsp', 'teaspoon', 'teaspoons'].includes(unit);
   const isMl = ['ml', 'millilitre', 'millilitres'].includes(unit);
   const isLitre = ['l', 'litre', 'litres'].includes(unit);
-
-  const isGrams = ['g', 'gram', 'grams'].includes(unit);
+  const isGram = ['g', 'gram', 'grams'].includes(unit);
   const isKg = ['kg', 'kilogram', 'kilograms'].includes(unit);
-  const isOunces = ['oz', 'ounce', 'ounces'].includes(unit);
-  const isPounds = ['lb', 'lbs', 'pound', 'pounds'].includes(unit);
-
-  const isVolume = isCup || isTbsp || isTsp || isMl || isLitre;
-  const isMass = isGrams || isKg || isOunces || isPounds;
+  const isOz = ['oz', 'ounce', 'ounces'].includes(unit);
+  const isLb = ['lb', 'lbs', 'pound', 'pounds'].includes(unit);
 
   let value = scaled;
   let outputUnit = originalUnit;
+  const dryWeight = getDryWeight(name);
+  const liquid = isLiquidIngredient(name);
+  const spoon = spoonIngredients.some(word =>
+    name.toLowerCase().includes(word)
+  );
 
-  // Convert recognised solid ingredients from volume to grams.
-  const gramsPerCup = getDryWeight(name);
-
-  if (system === 'metric' && gramsPerCup && isVolume) {
-    if (isCup) value = scaled * gramsPerCup;
-    if (isTbsp) value = scaled * gramsPerCup / 16;
-    if (isTsp) value = scaled * gramsPerCup / 48;
-    if (isMl) value = scaled * gramsPerCup / 236.588;
-    if (isLitre) value = scaled * gramsPerCup * 1000 / 236.588;
-
-    outputUnit = 'g';
+  // Metric conversions.
+  if (system === 'metric') {
+    if (isCup && dryWeight !== null) {
+      value = scaled * dryWeight;
+      outputUnit = 'g';
+    } else if ((isTbsp || isTsp) && dryWeight !== null && !spoon) {
+      value = scaled * dryWeight / (isTbsp ? 16 : 48);
+      outputUnit = 'g';
+    } else if ((isCup || isTbsp || isTsp) && liquid) {
+      const factor = isCup ? 236.588 : (isTbsp ? 14.7868 : 4.92892);
+      value = scaled * factor;
+      outputUnit = 'ml';
+    } else if (isMl) {
+      outputUnit = 'ml';
+    } else if (isLitre) {
+      outputUnit = 'l';
+    } else if (isOz) {
+      value = scaled * 28.3495;
+      outputUnit = 'g';
+    } else if (isLb) {
+      value = scaled * 453.592;
+      outputUnit = value >= 1000 ? 'kg' : 'g';
+      if (outputUnit === 'kg') value /= 1000;
+    } else if (isKg) {
+      outputUnit = 'kg';
+    } else if (isGram) {
+      outputUnit = 'g';
+    }
   }
 
-  // Convert metric mass to Imperial.
-  else if (system === 'imperial' && isMass) {
-    if (isGrams) {
-      value = scaled / 28.3495;
-      outputUnit = 'oz';
-
-      if (value >= 16) {
+  // Imperial conversions.
+  else if (system === 'imperial') {
+    if (isGram) {
+      if (scaled >= 453.592) {
         value = scaled / 453.592;
         outputUnit = 'lb';
+      } else {
+        value = scaled / 28.3495;
+        outputUnit = 'oz';
       }
     } else if (isKg) {
       value = scaled * 2.20462;
       outputUnit = 'lb';
-    } else if (isOunces) {
+    } else if (isOz) {
       outputUnit = 'oz';
-    } else if (isPounds) {
+    } else if (isLb) {
       outputUnit = 'lb';
-    }
-  }
-
-  // Convert Imperial mass to Metric.
-  else if (system === 'metric' && isMass) {
-    if (isPounds) {
-      value = scaled * 453.592;
-      outputUnit = 'g';
-
-      if (value >= 1000) {
-        value /= 1000;
-        outputUnit = 'kg';
-      }
-    } else if (isOunces) {
-      value = scaled * 28.3495;
-      outputUnit = 'g';
-    }
-  }
-
-  // Convert volume to Imperial.
-  else if (system === 'imperial' && isVolume) {
-    if (isMl) {
-      value = scaled / 236.588;
-      outputUnit = 'cups';
-
-      if (value < 0.25) {
+    } else if (isMl) {
+      if (scaled >= 236.588) {
+        value = scaled / 236.588;
+        outputUnit = 'cups';
+      } else {
         value = scaled / 4.92892;
         outputUnit = 'tsp';
       }
@@ -202,22 +205,6 @@ export function scaleIngredient(item, servings, baseServings, system) {
       outputUnit = 'tbsp';
     } else if (isTsp) {
       outputUnit = 'tsp';
-    }
-  }
-
-  // Convert Imperial volume to Metric.
-  else if (system === 'metric' && isVolume) {
-    if (isCup) {
-      value = scaled * 236.588;
-      outputUnit = 'ml';
-    } else if (isTbsp) {
-      value = scaled * 14.7868;
-      outputUnit = 'ml';
-    } else if (isTsp) {
-      value = scaled * 4.92892;
-      outputUnit = 'ml';
-    } else if (isLitre) {
-      outputUnit = 'l';
     }
   }
 
@@ -275,4 +262,3 @@ export const demoRecipes = [
     category: 'Sides'
   }
 ];
-```
