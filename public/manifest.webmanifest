@@ -2,7 +2,7 @@
   "name": "SEAR Cookbook",
   "short_name": "SEAR",
   "description": "Good food. No fluff.",
-  "start_url": "/",
+  "start_url": "/SEAR/",
   "display": "standalone",
   "background_color": "#f5f2eb",
   "theme_color": "#202a22",
