@@ -223,7 +223,7 @@ export function scaleIngredient(item, servings, baseServings, system) {
 
   value = roundValue(value, outputUnit);
 
-  return `${formatValue(value)} ${outputUnit} ${name}`
+  return (formatValue(value) + ' ' + outputUnit + ' ' + name)
     .replace(/\s+/g, ' ')
     .trim();
 }
